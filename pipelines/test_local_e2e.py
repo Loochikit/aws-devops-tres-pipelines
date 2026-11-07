@@ -22,7 +22,7 @@ if sys.stdout.encoding != "utf-8":
         pass
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-BACKEND_DIR = ROOT_DIR / "aplicacion" / "backend"
+PIPELINES_DIR = ROOT_DIR / "pipelines"
 
 
 def http_json(url: str, method: str = "GET", payload: dict = None) -> tuple[int, dict]:
@@ -33,27 +33,32 @@ def http_json(url: str, method: str = "GET", payload: dict = None) -> tuple[int,
         return resp.status, json.loads(resp.read().decode("utf-8"))
 
 
+def http_text(url: str) -> tuple[int, str]:
+    req = urllib.request.Request(url)
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        return resp.status, resp.read().decode("utf-8")
+
+
 def main():
     print("=" * 76)
     print("🧪 PRUEBA E2E LOCAL: FRONTEND + BACKEND EN VIVO (COSTO EN NUBE: $0.00)")
     print("=" * 76)
 
-    # Verificar si ya está corriendo en Docker Compose (puerto 8080 o 8000)
-    base_url = "http://127.0.0.1:8000"
+    base_url = "http://127.0.0.1:8085"
     proc = None
 
     try:
         status, _ = http_json(f"{base_url}/api/health")
-        print(f"[INFO] Contenedor Backend detectado activo en {base_url} (HTTP {status})")
+        print(f"[INFO] Stack Full-Stack detectado activo en {base_url} (HTTP {status})")
     except Exception:
-        print("[INFO] Iniciando servidor local FastAPI + Frontend en http://127.0.0.1:8000 ...")
+        print(f"[INFO] Iniciando servidor Full-Stack (Frontend + Backend) en {base_url} ...")
         proc = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app:app", "--host", "127.0.0.1", "--port", "8000"],
-            cwd=str(BACKEND_DIR),
+            [sys.executable, "run_local_demo.py"],
+            cwd=str(PIPELINES_DIR),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        for _ in range(20):
+        for _ in range(25):
             try:
                 status, _ = http_json(f"{base_url}/api/health")
                 if status == 200:
@@ -62,17 +67,22 @@ def main():
                 time.sleep(0.4)
 
     try:
-        # 1. Probar Healthcheck (/api/health)
+        # 1. Probar Interfaz Web del Frontend (GET /)
+        status_ui, html_ui = http_text(f"{base_url}/")
+        assert status_ui == 200 and "Tres Pipelines DevOps en AWS" in html_ui
+        print(f"✔ [1/6] GET / (Frontend UI)    -> HTTP {status_ui} OK | Dashboard HTML cargado ({len(html_ui)} bytes)")
+
+        # 2. Probar Healthcheck (/api/health)
         status, health = http_json(f"{base_url}/api/health")
         assert status == 200 and health["status"] == "healthy"
-        print(f"✔ [1/5] GET /api/health        -> HTTP {status} OK | Estado: {health['status']} | Región: {health['region']}")
+        print(f"✔ [2/6] GET /api/health        -> HTTP {status} OK | Estado: {health['status']} | Región: {health['region']}")
 
-        # 2. Probar Estado de los 3 Pipelines (/api/pipelines)
+        # 3. Probar Estado de los 3 Pipelines (/api/pipelines)
         status, pipes = http_json(f"{base_url}/api/pipelines")
         assert status == 200 and len(pipes["pipelines"]) == 3
-        print(f"✔ [2/5] GET /api/pipelines     -> HTTP {status} OK | {len(pipes['pipelines'])} Pipelines cargados")
+        print(f"✔ [3/6] GET /api/pipelines     -> HTTP {status} OK | {len(pipes['pipelines'])} Pipelines cargados")
 
-        # 3. Probar Creación CRUD (POST /api/services)
+        # 4. Probar Creación CRUD (POST /api/services)
         new_item = {
             "name": "svc-analytics-e2e-verified",
             "component_type": "ECS Fargate Task",
@@ -84,21 +94,21 @@ def main():
         status, created = http_json(f"{base_url}/api/services", method="POST", payload=new_item)
         assert status == 201
         svc_id = created["id"]
-        print(f"✔ [3/5] POST /api/services     -> HTTP {status} CREATED | ID #{svc_id}: {created['name']}")
+        print(f"✔ [4/6] POST /api/services     -> HTTP {status} CREATED | ID #{svc_id}: {created['name']}")
 
-        # 4. Probar Actualización CRUD (PUT /api/services/{id})
+        # 5. Probar Actualización CRUD (PUT /api/services/{id})
         status, updated = http_json(
             f"{base_url}/api/services/{svc_id}",
             method="PUT",
             payload={"status": "DEPLOYING", "version_tag": "v2.0.1-hotfix"},
         )
         assert status == 200 and updated["status"] == "DEPLOYING"
-        print(f"✔ [4/5] PUT /api/services/#{svc_id}   -> HTTP {status} OK | Nuevo estado: {updated['status']}")
+        print(f"✔ [5/6] PUT /api/services/#{svc_id}   -> HTTP {status} OK | Nuevo estado: {updated['status']}")
 
-        # 5. Probar Eliminación CRUD (DELETE /api/services/{id})
+        # 6. Probar Eliminación CRUD (DELETE /api/services/{id})
         status, deleted = http_json(f"{base_url}/api/services/{svc_id}", method="DELETE")
         assert status == 200
-        print(f"✔ [5/5] DELETE /api/services/#{svc_id}-> HTTP {status} OK | Registro eliminado limpiamente")
+        print(f"✔ [6/6] DELETE /api/services/#{svc_id}-> HTTP {status} OK | Registro eliminado limpiamente")
 
         print("\n" + "=" * 76)
         print("✅ PRUEBA E2E COMPLETADA: COMUNICACIÓN FRONTEND <-> BACKEND 100% OPERATIVA")

@@ -35,3 +35,4 @@ flowchart LR
 
 2. **¿Por qué el Pipeline 3 depende de los Pipelines 1 y 2?**
    - El **Pipeline 3** ejecuta `aws ecs update-service --force-new-deployment` sobre el clúster `devops-final-cluster` (creado por el **Pipeline 1**) para que AWS Fargate descargue y ejecute las imágenes Docker publicadas en ECR por el **Pipeline 2**.
+

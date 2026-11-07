@@ -58,3 +58,4 @@ output "service_connect_namespace" {
   description = "Namespace de AWS Cloud Map / ECS Service Connect"
   value       = aws_service_discovery_http_namespace.service_connect.name
 }
+

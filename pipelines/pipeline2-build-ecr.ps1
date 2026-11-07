@@ -17,3 +17,4 @@ if ($LocalOnly) {
 } else {
     py "$ScriptDir\pipeline2_build_ecr.py"
 }
+

@@ -65,3 +65,4 @@ jobs:
           docker build -t $ECR_REGISTRY/$ECR_FRONTEND_REPO:$SHORT_SHA -t $ECR_REGISTRY/$ECR_FRONTEND_REPO:latest ./aplicacion/frontend
           docker push $ECR_REGISTRY/$ECR_FRONTEND_REPO:$SHORT_SHA
           docker push $ECR_REGISTRY/$ECR_FRONTEND_REPO:latest
+

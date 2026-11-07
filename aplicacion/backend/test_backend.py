@@ -71,3 +71,4 @@ if __name__ == "__main__":
     print("=" * 65)
     print("TODAS LAS PRUEBAS DEL BACKEND PASARON EXITOSAMENTE")
     print("=" * 65)
+

@@ -36,10 +36,11 @@ services:
       BACKEND_HOST: "backend"
       BACKEND_PORT: "8000"
     ports:
-      - "8080:80"
+      - "8085:80"
     networks:
       - devops-net
 
 networks:
   devops-net:
     driver: bridge
+

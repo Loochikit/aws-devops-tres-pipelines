@@ -17,3 +17,4 @@ if ($DryRun) {
 } else {
     py "$ScriptDir\pipeline3_deploy_ecs.py"
 }
+

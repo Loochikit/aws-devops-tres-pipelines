@@ -46,3 +46,4 @@ jobs:
         run: |
           pip install boto3
           python pipelines/pipeline3_deploy_ecs.py
+

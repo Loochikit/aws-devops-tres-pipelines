@@ -430,3 +430,4 @@ resource "aws_ecs_service" "frontend" {
     Component = "frontend"
   }
 }
+

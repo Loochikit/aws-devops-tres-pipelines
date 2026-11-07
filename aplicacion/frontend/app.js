@@ -235,3 +235,4 @@ btnRefresh.addEventListener("click", refreshAll);
 // Inicialización automática y polling cada 8 segundos
 refreshAll();
 setInterval(fetchHealth, 8000);
+

@@ -150,7 +150,7 @@ python pipelines/pipeline1_infra.py
 cd aplicacion
 docker compose up -d --build
 ```
-- **Interfaz Web (Frontend + Reverse Proxy Nginx):** [http://localhost:8080](http://localhost:8080)
+- **Interfaz Web (Frontend + Reverse Proxy Nginx):** [http://localhost:8085](http://localhost:8085)
 - **API REST Backend Directa (Healthcheck):** [http://localhost:8000/api/health](http://localhost:8000/api/health)
 - **Documentación Interactiva Swagger UI:** [http://localhost:8000/docs](http://localhost:8000/docs)
 
@@ -214,3 +214,4 @@ python pipelines/destroy_infra.py
 | **Fernando Jimenez** | `20-24-7669` |
 | **Bryan Law** | `8-104-2459` |
 | **Alexis Miranda** | `9-765-1202` |
+

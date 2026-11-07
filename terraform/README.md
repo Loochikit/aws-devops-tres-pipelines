@@ -53,3 +53,4 @@ python pipelines/destroy_infra.py
 cd terraform
 terraform destroy -auto-approve
 ```
+
