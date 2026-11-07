@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS DevOps Command Center | Tres Pipelines en ECS Fargate</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">☁️</div>
+        <div>
+          <span class="eyebrow">UTP · FISC · Tópicos Especiales 1 (AWS Cloud & DevOps)</span>
+          <h1>Proyecto Final: Tres Pipelines DevOps en AWS</h1>
+        </div>
+      </div>
+
+      <div class="status-cluster">
+        <div id="conn-badge" class="badge badge-checking">
+          <span class="dot"></span>
+          <span id="conn-text">Verificando API...</span>
+        </div>
+        <button id="btn-refresh" class="btn btn-outline" title="Sincronizar con Backend REST API">
+          🔄 Actualizar Telemetría
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-grid">
+    <!-- SECCIÓN 1: MÉTRICAS DE TELEMETRÍA EN VIVO (/api/health) -->
+    <section class="metrics-row">
+      <article class="metric-card">
+        <div class="metric-label">Estado Backend (/api/health)</div>
+        <div id="metric-status" class="metric-value text-green">--</div>
+        <div id="metric-service" class="metric-sub">Esperando respuesta...</div>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-label">Región & Orquestador</div>
+        <div id="metric-region" class="metric-value text-orange">us-east-2</div>
+        <div id="metric-orchestrator" class="metric-sub">Amazon ECS Fargate</div>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-label">Contenedor Backend (Hostname)</div>
+        <div id="metric-hostname" class="metric-value text-cyan font-mono">--</div>
+        <div id="metric-python" class="metric-sub">Python FastAPI</div>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-label">Uptime & Tráfico API</div>
+        <div id="metric-uptime" class="metric-value">0s</div>
+        <div id="metric-requests" class="metric-sub">0 peticiones procesadas</div>
+      </article>
+    </section>
+
+    <!-- SECCIÓN 2: FLUJO ARQUITECTÓNICO DE LOS 3 PIPELINES (/api/pipelines) -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>🚀 Arquitectura de Automatización: Los Tres Pipelines DevOps</h2>
+          <p class="panel-subtitle">Estado operativo cargado dinámicamente desde el endpoint <code>GET /api/pipelines</code> del Backend</p>
+        </div>
+        <span class="tag-pill">Ohio · us-east-2 · Cuenta 985882743176</span>
+      </div>
+
+      <div id="pipelines-grid" class="pipelines-grid">
+        <!-- Renderizado dinámicamente por app.js -->
+      </div>
+    </section>
+
+    <!-- SECCIÓN 3: GESTIÓN CRUD DE MICROSERVICIOS Y TAREAS ECS (/api/services) -->
+    <div class="two-col">
+      <!-- Formulario de Registro (POST /api/services) -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>➕ Registrar Componente / Despliegue</h2>
+            <p class="panel-subtitle">Envía una petición <code>POST /api/services</code> al contenedor Backend</p>
+          </div>
+        </div>
+
+        <form id="service-form" class="form-stack">
+          <div class="form-group">
+            <label for="svc-name">Nombre del Servicio / Recurso AWS</label>
+            <input type="text" id="svc-name" required placeholder="Ej: svc-worker-notifications" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="svc-type">Tipo de Componente</label>
+              <select id="svc-type">
+                <option value="ECS Fargate Task">ECS Fargate Task</option>
+                <option value="Amazon ECR Repo">Amazon ECR Repo</option>
+                <option value="Terraform Module">Terraform Module</option>
+                <option value="CloudWatch Alarm">CloudWatch Alarm</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="svc-version">Tag / Versión Imagen ECR</label>
+              <input type="text" id="svc-version" value="v1.1.0-latest" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="svc-resources">Recursos Fargate (CPU / RAM)</label>
+              <select id="svc-resources">
+                <option value="256 CPU / 512 MB">256 CPU / 512 MB (Económico)</option>
+                <option value="512 CPU / 1024 MB">512 CPU / 1024 MB (Estándar)</option>
+                <option value="1024 CPU / 2048 MB">1024 CPU / 2048 MB (Alto Rendimiento)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="svc-status">Estado Operativo</label>
+              <select id="svc-status">
+                <option value="OPERATIONAL">OPERATIONAL</option>
+                <option value="DEPLOYING">DEPLOYING</option>
+                <option value="MAINTENANCE">MAINTENANCE</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="svc-owner">Responsable / Pipeline Origen</label>
+            <input type="text" id="svc-owner" value="Equipo DevOps 1SF241" required />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">
+            🚀 Registrar en Backend API (POST)
+          </button>
+        </form>
+
+        <!-- Inspector JSON en Vivo -->
+        <div class="inspector-box">
+          <div class="inspector-header">
+            <span>📡 Inspector en Vivo: <code>GET /api/health</code></span>
+            <span id="latency-badge" class="latency-pill">-- ms</span>
+          </div>
+          <pre id="health-json-preview">Cargando telemetría JSON del Backend...</pre>
+        </div>
+      </section>
+
+      <!-- Tabla Interactiva de Servicios (GET, PUT, DELETE /api/services) -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>📦 Monitor de Servicios y Recursos Desplegados</h2>
+            <p class="panel-subtitle">Interacción CRUD en tiempo real (<code>GET</code>, <code>PUT</code>, <code>DELETE /api/services</code>)</p>
+          </div>
+          <span id="services-count-badge" class="tag-pill">0 activos</span>
+        </div>
+
+        <div id="toast-msg" class="toast hidden"></div>
+
+        <div class="table-wrapper">
+          <table class="services-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Servicio / Componente</th>
+                <th>Versión / Recursos</th>
+                <th>Estado</th>
+                <th>Acciones API</th>
+              </tr>
+            </thead>
+            <tbody id="services-tbody">
+              <tr>
+                <td colspan="5" class="empty-cell">Conectando con la API del Backend...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Universidad Tecnológica de Panamá (UTP)</strong> · Facultad de Ingeniería de Sistemas Computacionales (FISC)<br />
+        <span>Equipo 1SF241: Diego Gordón · Manuel Campos · Fernando Jimenez · Bryan Law · Alexis Miranda</span>
+      </div>
+      <div class="footer-links">
+        <span>Frontend: <strong>Nginx Alpine (Puerto 80)</strong></span>
+        <span>•</span>
+        <span>Backend: <strong>FastAPI Python 3.12 (Puerto 8000)</strong></span>
+        <span>•</span>
+        <span>IaC: <strong>Terraform 1.17</strong></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

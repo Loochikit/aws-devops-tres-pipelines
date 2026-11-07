@@ -1,0 +1,73 @@
+# ==============================================================================
+# PROYECTO FINAL: TRES PIPELINES DEVOPS EN AWS
+# Workflow 1: Infraestructura como Código (Terraform)
+# Archivo: .github/workflows/pipeline-1-infra.yml
+# ==============================================================================
+
+name: "Pipeline 1 - Infraestructura AWS (Terraform IaC)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Acción de Terraform a ejecutar"
+        required: true
+        default: "plan"
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+
+env:
+  AWS_REGION: "us-east-2"
+  TF_WORKING_DIR: "./terraform"
+
+jobs:
+  terraform-iac:
+    name: "Terraform Init, Validate, Plan & Apply"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: "1. Checkout del Código Fuente"
+        uses: actions/checkout@v4
+
+      - name: "2. Configurar Credenciales de AWS (us-east-2)"
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: "3. Instalar HashiCorp Terraform"
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.0"
+
+      - name: "4. Terraform Init"
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform init
+
+      - name: "5. Terraform Format & Validate"
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          terraform fmt -check
+          terraform validate
+
+      - name: "6. Terraform Plan (Validación en Seco)"
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform plan -out=tfplan -no-color
+
+      - name: "7. Terraform Apply (Aprovisionar VPC, SG, ECR y ECS Fargate)"
+        if: ${{ github.event.inputs.action == 'apply' }}
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform apply -auto-approve tfplan
+
+      - name: "8. Terraform Destroy (Limpieza FinOps $0.00/h)"
+        if: ${{ github.event.inputs.action == 'destroy' }}
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform destroy -auto-approve

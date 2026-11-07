@@ -1,0 +1,55 @@
+# ==============================================================================
+# PROYECTO FINAL: TRES PIPELINES DEVOPS EN AWS
+# Archivo: .gitignore (Seguridad DevSecOps Estricta)
+# Regla: CERO claves de acceso, contraseñas, tokens, .tfstate ni secretos en Git
+# ==============================================================================
+
+# 1. Archivos de Estado y Planes de Terraform (Contienen metadatos sensibles)
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!terraform.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+tfplan
+terraform/tfplan
+terraform/outputs.json
+
+# 2. Credenciales de AWS y Scripts de Federación Local
+.aws/
+*credentials*
+*secret*
+*.pem
+*.key
+generate_console_url.py
+abrir_consola_aws.html
+url_consola.txt
+
+# 3. Variables de Entorno Locales
+.env
+.env.*
+!.env.example
+
+# 4. Caché de Python y Entornos Virtuales
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+
+# 5. Archivos de Sistema Operativo e IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

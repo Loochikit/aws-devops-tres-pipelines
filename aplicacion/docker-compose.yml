@@ -1,0 +1,45 @@
+# ==============================================================================
+# PROYECTO FINAL: TRES PIPELINES DEVOPS EN AWS
+# Archivo: aplicacion/docker-compose.yml
+# Descripción: Entorno local ($0.00 en nube) para construir y validar
+#              la comunicación Frontend (Nginx) <-> Backend (FastAPI)
+# ==============================================================================
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: devops-final-backend:local
+    container_name: devops-final-backend
+    restart: unless-stopped
+    environment:
+      PORT: "8000"
+      AWS_REGION: "us-east-2"
+      ENVIRONMENT: "local-docker-compose"
+      ORCHESTRATOR: "Docker Compose Local (Simulación ECS Fargate)"
+    ports:
+      - "8000:8000"
+    networks:
+      - devops-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: devops-final-frontend:local
+    container_name: devops-final-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      BACKEND_HOST: "backend"
+      BACKEND_PORT: "8000"
+    ports:
+      - "8080:80"
+    networks:
+      - devops-net
+
+networks:
+  devops-net:
+    driver: bridge

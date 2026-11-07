@@ -1,0 +1,17 @@
+# ==============================================================================
+# PROYECTO FINAL: TRES PIPELINES DEVOPS EN AWS
+# Archivo: terraform/terraform.tfvars.example
+# Instrucciones: Copia este archivo a terraform.tfvars si deseas personalizar
+#                los valores por defecto antes de ejecutar Terraform.
+# ==============================================================================
+
+aws_region              = "us-east-2"
+project_name            = "devops-final"
+environment             = "prod"
+ecs_execution_role_name = "ecsTaskExecutionRole"
+fargate_cpu             = "256"
+fargate_memory          = "512"
+frontend_port           = 80
+backend_port            = 8000
+desired_count           = 1
+image_tag               = "latest"
