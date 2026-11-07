@@ -32,6 +32,7 @@ terraform/outputs.json
 generate_console_url.py
 abrir_consola_aws.html
 url_consola.txt
+urls_despliegue.txt
 
 # 3. Variables de Entorno Locales
 .env

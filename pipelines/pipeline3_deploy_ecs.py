@@ -163,12 +163,25 @@ def main():
     else:
         print("⚠️ PIPELINE 3 COMPLETADO CON ADVERTENCIAS EN HEALTHCHECK (Tareas iniciando)")
     print("=" * 76)
-    print(f"🌐 URL APLICACIÓN WEB (FRONTEND):   http://{frontend_ip}")
-    print(f"⚙️  URL API BACKEND (/api/health):   http://{backend_ip}:8000/api/health")
-    print(f"📘 URL SWAGGER UI (/docs):          http://{backend_ip}:8000/docs")
+    print("\n" + "─" * 76)
+    print("🌐 URLs PÚBLICAS LISTAS PARA LA DEMOSTRACIÓN (COPIA Y PEGA EN TU NAVEGADOR):")
+    print("─" * 76)
+    print(f"👉 APLICACIÓN WEB (FRONTEND):     http://{frontend_ip}")
+    print(f"👉 SWAGGER UI DOCS (BACKEND):     http://{backend_ip}:8000/docs")
+    print(f"👉 API HEALTHCHECK (JSON):         http://{backend_ip}:8000/api/health")
+    print("─" * 76 + "\n")
+
+    try:
+        with open("urls_despliegue.txt", "w", encoding="utf-8") as f:
+            f.write(f"FRONTEND_URL=http://{frontend_ip}\n")
+            f.write(f"BACKEND_DOCS=http://{backend_ip}:8000/docs\n")
+            f.write(f"BACKEND_HEALTH=http://{backend_ip}:8000/api/health\n")
+    except Exception:
+        pass
+
     print("=" * 76)
     print("💡 RECUERDA: Al finalizar tu demo o capturas, apaga todo para volver a $0.00/h:")
-    print("   python pipelines/destroy_infra.py")
+    print("   py pipelines/destroy_infra.py   (o en PowerShell: .\\pipelines\\destroy-infra.ps1)")
     print("=" * 76)
 
 

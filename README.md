@@ -139,10 +139,10 @@ Antes de encender recursos en la nube, puedes validar toda la solución localmen
 ### Paso A: Probar las Pruebas Unitarias del Backend y el Pipeline 1 en Seco ($0.00)
 ```bash
 # 1. Ejecutar pruebas unitarias del Backend (GET /api/health, GET /api/pipelines, CRUD /api/services)
-python aplicacion/backend/test_backend.py
+py aplicacion/backend/test_backend.py
 
 # 2. Validar Terraform en seco contra AWS (init + validate + plan sin crear recursos)
-python pipelines/pipeline1_infra.py
+py pipelines/pipeline1_infra.py
 ```
 
 ### Paso B: Levantar Frontend + Backend Localmente con Docker Compose ($0.00)
@@ -154,6 +154,11 @@ docker compose up -d --build
 - **API REST Backend Directa (Healthcheck):** [http://localhost:8000/api/health](http://localhost:8000/api/health)
 - **Documentación Interactiva Swagger UI:** [http://localhost:8000/docs](http://localhost:8000/docs)
 
+Para validar la comunicación local de forma automatizada:
+```bash
+py pipelines/test_local_e2e.py
+```
+
 Para detener los contenedores locales:
 ```bash
 docker compose down
@@ -161,7 +166,73 @@ docker compose down
 
 ---
 
-## 🚀 6. Guía Paso a Paso para el Día de la Demo en Vivo en AWS
+## 💻 6. Presentación en Vivo desde Otra Computadora (Paso a Paso)
+
+Si vas a presentar la solución desde una laptop diferente, sigue estos pasos para reproducir o desplegar todo en menos de 3 minutos:
+
+### 1. Clonar el Repositorio
+```bash
+git clone https://github.com/Loochikit/aws-devops-tres-pipelines.git
+cd aws-devops-tres-pipelines
+```
+
+### 2. Configuración Rápida de AWS CLI
+Asegúrate de que la máquina tenga instalado **AWS CLI v2** y configura las credenciales de la cuenta de laboratorio:
+```bash
+aws configure
+```
+* **AWS Access Key ID:** `[Tu Access Key ID de AWS]`
+* **AWS Secret Access Key:** `[Tu Secret Access Key de AWS]`
+* **Default region name:** `us-east-2` *(Obligatorio: Región Ohio)*
+* **Default output format:** `json`
+
+Valida la conexión instantáneamente:
+```bash
+aws sts get-caller-identity
+```
+
+### 3. Acceso a la Consola de AWS sin Contraseña (Portable STS Session)
+Para abrir la consola web de AWS (Amazon ECS, Amazon ECR y CloudWatch Logs) en el navegador de la otra laptop sin tener que pedir contraseñas IAM ni usuario Root:
+* **Opción USB / WhatsApp / Correo:** Genera previamente el archivo [`abrir_consola_aws.html`](generate_console_url.py) ejecutando `py generate_console_url.py` en tu PC principal, y transfiere el archivo `.html`. Al hacer doble clic en él en cualquier navegador, iniciará sesión automáticamente mediante **AWS STS Federation** con validez de 12 horas.
+* **Opción Directa en la Otra Laptop:** Si la laptop ya tiene configurado `aws configure`, simplemente ejecuta:
+  ```bash
+  py generate_console_url.py
+  start abrir_consola_aws.html
+  ```
+
+### 4. Ejecución de la Demostración en la Otra Laptop
+
+#### Opción A: Demostración 100% Local ($0.00 / Sin Nube)
+Si no deseas gastar créditos de laboratorio durante los ensayos previos:
+```bash
+# Levantar stack completo con Docker Compose:
+cd aplicacion && docker compose up -d && cd ..
+py pipelines/test_local_e2e.py
+# Abrir en navegador: http://localhost:8085
+```
+
+#### Opción B: Demostración Real en AWS (Los Tres Pipelines)
+Para la presentación oficial ante el facilitador:
+```bash
+# Paso 1: Aprovisionar infraestructura IaC con Terraform (~25 seg)
+py pipelines/pipeline1_infra.py --apply
+
+# Paso 2: Compilar y subir imágenes a Amazon ECR (~40 seg)
+py pipelines/pipeline2_build_ecr.py
+
+# Paso 3: Desplegar en ECS Fargate y verificar Healthchecks (~45 seg)
+py pipelines/pipeline3_deploy_ecs.py
+```
+> [!TIP]
+> `pipeline3_deploy_ecs.py` imprimirá en pantalla las URLs públicas listas y limpias para copiar:
+> - `👉 APLICACIÓN WEB (FRONTEND): http://<IP_PUBLICA_FRONTEND>`
+> - `👉 SWAGGER UI DOCS (BACKEND): http://<IP_PUBLICA_BACKEND>:8000/docs`
+> - `👉 API HEALTHCHECK:           http://<IP_PUBLICA_BACKEND>:8000/api/health`
+> Y las guardará automáticamente en el archivo `urls_despliegue.txt`.
+
+---
+
+## 🚀 7. Guía Paso a Paso para el Día de la Demo en Vivo en AWS
 
 > [!IMPORTANT]
 > **Dependencia entre Pipelines:**
@@ -170,42 +241,42 @@ docker compose down
 
 ### Paso 1: Abrir la Consola Web de AWS (STS Federation)
 ```bash
-python generate_console_url.py
+py generate_console_url.py
 ```
 Abre el archivo generado `abrir_consola_aws.html` y haz clic en los botones para tener abiertas las pestañas de **Amazon ECS**, **Amazon ECR** y **CloudWatch Logs** en Ohio (`us-east-2`).
 
 ### Paso 2: Ejecutar el Pipeline 1 (Aprovisionar Infraestructura con Terraform)
 ```bash
-python pipelines/pipeline1_infra.py --apply
+py pipelines/pipeline1_infra.py --apply
 ```
 *Tiempo estimado: ~25 segundos. Crea los 14 recursos en AWS (Security Groups, repositorios ECR, CloudWatch, Cloud Map, Clúster ECS, Task Definitions y Servicios Fargate).*
 
 ### Paso 3: Ejecutar el Pipeline 2 (Construir Imágenes Docker y Publicar en ECR)
 ```bash
-python pipelines/pipeline2_build_ecr.py
+py pipelines/pipeline2_build_ecr.py
 ```
 *Tiempo estimado: ~45 segundos. Ejecuta tests unitarios, construye las imágenes de Frontend y Backend, las etiqueta con `:latest` y `:<git-sha>`, inicia sesión en ECR y hace `docker push`.*
 
 ### Paso 4: Ejecutar el Pipeline 3 (Desplegar en ECS Fargate y Verificar Healthchecks)
 ```bash
-python pipelines/pipeline3_deploy_ecs.py
+py pipelines/pipeline3_deploy_ecs.py
 ```
 *Tiempo estimado: ~45 segundos. Fuerza el despliegue en `svc-backend` y `svc-frontend`, espera a que las tareas estén en estado `RUNNING`, obtiene automáticamente las IPs públicas de AWS Fargate, verifica los healthchecks HTTP y muestra en pantalla la URL pública lista para abrir en el navegador.*
 
 ---
 
-## 🧹 7. Apagado Instantáneo al Terminar la Demo (`destroy-infra` → $0.00/hora)
+## 🧹 8. Apagado Instantáneo al Terminar la Demo (`destroy-infra` → $0.00/hora)
 
 Apenas termines tus capturas o la demostración en vivo frente al profesor, ejecuta **un solo comando** para eliminar todos los servicios ECS, imágenes ECR y recursos de red, regresando inmediatamente a **$0.00/hora**:
 
 ```bash
-python pipelines/destroy_infra.py
+py pipelines/destroy_infra.py
 ```
 *(O en PowerShell: `.\pipelines\destroy-infra.ps1`)*
 
 ---
 
-## 👥 8. Integrantes del Equipo (Grupo 1SF241)
+## 👥 9. Integrantes del Equipo (Grupo 1SF241)
 
 | Integrante | Cédula / Identificación |
 | :--- | :--- |
