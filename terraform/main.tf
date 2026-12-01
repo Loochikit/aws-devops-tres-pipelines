@@ -55,20 +55,46 @@ data "aws_iam_role" "ecs_task_execution_role" {
 }
 
 # ------------------------------------------------------------------------------
-# 2. SEGURIDAD DE RED: Security Groups (Mínimo Privilegio)
+# 2. SEGURIDAD DE RED: Security Groups (Mínimo Privilegio con ALB)
 # ------------------------------------------------------------------------------
 
-resource "aws_security_group" "frontend_sg" {
-  name        = "${var.project_name}-frontend-sg"
-  description = "Permite trafico HTTP entrante en el puerto 80 hacia el Frontend Nginx"
+resource "aws_security_group" "alb_sg" {
+  name        = "${var.project_name}-alb-sg"
+  description = "Permite trafico HTTP publico en el puerto 80 hacia el Application Load Balancer"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
-    description = "HTTP publico desde Internet hacia Frontend"
+    description = "HTTP publico desde Internet hacia el ALB"
     from_port   = var.frontend_port
     to_port     = var.frontend_port
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "Salida hacia las tareas del Frontend en ECS Fargate"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "${var.project_name}-alb-sg"
+  }
+}
+
+resource "aws_security_group" "frontend_sg" {
+  name        = "${var.project_name}-frontend-sg"
+  description = "Permite trafico HTTP en el puerto 80 unicamente desde el ALB hacia el Frontend Nginx"
+  vpc_id      = data.aws_vpc.default.id
+
+  ingress {
+    description     = "HTTP entrante exclusivamente desde el Security Group del ALB"
+    from_port       = var.frontend_port
+    to_port         = var.frontend_port
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb_sg.id]
   }
 
   egress {
@@ -86,7 +112,7 @@ resource "aws_security_group" "frontend_sg" {
 
 resource "aws_security_group" "backend_sg" {
   name        = "${var.project_name}-backend-sg"
-  description = "Permite trafico hacia la API REST del Backend desde el Frontend y healthchecks"
+  description = "Permite trafico hacia la API REST del Backend unicamente desde el Frontend (Service Connect)"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
@@ -95,14 +121,6 @@ resource "aws_security_group" "backend_sg" {
     to_port         = var.backend_port
     protocol        = "tcp"
     security_groups = [aws_security_group.frontend_sg.id]
-  }
-
-  ingress {
-    description = "Acceso HTTP directo al puerto del Backend para Healthchecks del Pipeline 3 y Swagger UI"
-    from_port   = var.backend_port
-    to_port     = var.backend_port
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
   }
 
   egress {
@@ -115,6 +133,58 @@ resource "aws_security_group" "backend_sg" {
 
   tags = {
     Name = "${var.project_name}-backend-sg"
+  }
+}
+
+# ------------------------------------------------------------------------------
+# 2.5 BALANCEADOR DE CARGA: Application Load Balancer (URL Pública Fija)
+# ------------------------------------------------------------------------------
+
+resource "aws_lb" "main" {
+  name                       = "${var.project_name}-alb"
+  internal                   = false
+  load_balancer_type         = "application"
+  security_groups            = [aws_security_group.alb_sg.id]
+  subnets                    = data.aws_subnets.default.ids
+  enable_deletion_protection = false
+
+  tags = {
+    Name = "${var.project_name}-alb"
+  }
+}
+
+resource "aws_lb_target_group" "frontend" {
+  name                 = "${var.project_name}-fe-tg"
+  port                 = var.frontend_port
+  protocol             = "HTTP"
+  vpc_id               = data.aws_vpc.default.id
+  target_type          = "ip"
+  deregistration_delay = 15
+
+  health_check {
+    enabled             = true
+    path                = "/"
+    protocol            = "HTTP"
+    matcher             = "200"
+    interval            = 15
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 3
+  }
+
+  tags = {
+    Name = "${var.project_name}-fe-tg"
+  }
+}
+
+resource "aws_lb_listener" "http" {
+  load_balancer_arn = aws_lb.main.arn
+  port              = var.frontend_port
+  protocol          = "HTTP"
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.frontend.arn
   }
 }
 
@@ -402,13 +472,15 @@ resource "aws_ecs_service" "backend" {
 }
 
 resource "aws_ecs_service" "frontend" {
-  name            = "svc-frontend"
-  cluster         = aws_ecs_cluster.main.id
-  task_definition = aws_ecs_task_definition.frontend.arn
-  desired_count   = var.desired_count
-  launch_type     = "FARGATE"
+  name                              = "svc-frontend"
+  cluster                           = aws_ecs_cluster.main.id
+  task_definition                   = aws_ecs_task_definition.frontend.arn
+  desired_count                     = var.desired_count
+  launch_type                       = "FARGATE"
+  health_check_grace_period_seconds = 30
 
-  deployment_minimum_healthy_percent = 50
+  # Zero-downtime rolling update: levanta y valida la tarea nueva en el ALB antes de drenar la vieja
+  deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
 
   network_configuration {
@@ -417,13 +489,19 @@ resource "aws_ecs_service" "frontend" {
     assign_public_ip = true
   }
 
+  load_balancer {
+    target_group_arn = aws_lb_target_group.frontend.arn
+    container_name   = "frontend"
+    container_port   = var.frontend_port
+  }
+
   # Se conecta como cliente al namespace Service Connect para resolver http://backend:8000
   service_connect_configuration {
     enabled   = true
     namespace = aws_service_discovery_http_namespace.service_connect.arn
   }
 
-  depends_on = [aws_ecs_service.backend]
+  depends_on = [aws_ecs_service.backend, aws_lb_listener.http]
 
   tags = {
     Name      = "${var.project_name}-svc-frontend"

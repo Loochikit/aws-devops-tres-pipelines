@@ -1,8 +1,8 @@
 # ==============================================================================
 # PROYECTO FINAL: TRES PIPELINES DEVOPS EN AWS
-# Workflow 3: Despliegue Continuo en Amazon ECS Fargate (CD)
+# Workflow 3: Despliegue Continuo en Amazon ECS Fargate + ALB (CD)
 # Archivo: .github/workflows/pipeline-3-deploy-ecs.yml
-# Dependencia: Requiere Pipeline 1 (Clúster/Servicios ECS) y Pipeline 2 (Imágenes en ECR)
+# Dependencia: Requiere Pipeline 1 (Clúster/Servicios ECS + ALB) y Pipeline 2 (ECR)
 # ==============================================================================
 
 name: "Pipeline 3 - Despliegue Continuo en Amazon ECS Fargate"
@@ -19,10 +19,11 @@ env:
   ECS_CLUSTER: "devops-final-cluster"
   ECS_BACKEND_SERVICE: "svc-backend"
   ECS_FRONTEND_SERVICE: "svc-frontend"
+  ALB_NAME: "devops-final-alb"
 
 jobs:
   deploy-to-ecs:
-    name: "Actualizar Servicios ECS y Verificar Healthchecks"
+    name: "Actualizar Servicios ECS y Verificar Healthchecks en ALB"
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
 
@@ -37,13 +38,21 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: "3. Forzar Nuevo Despliegue en ECS (Backend y Frontend)"
+      - name: "3. Forzar Nuevo Despliegue Zero-Downtime en ECS (Backend y Frontend)"
         run: |
           aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_BACKEND_SERVICE --force-new-deployment --region $AWS_REGION
           aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_FRONTEND_SERVICE --force-new-deployment --region $AWS_REGION
 
-      - name: "4. Esperar Estabilización de Tareas y Verificar Healthcheck HTTP"
+      - name: "4. Esperar Estabilización del Rolling Update (services-stable)"
         run: |
-          pip install boto3
-          python pipelines/pipeline3_deploy_ecs.py
+          aws ecs wait services-stable \
+            --cluster $ECS_CLUSTER \
+            --services $ECS_BACKEND_SERVICE $ECS_FRONTEND_SERVICE \
+            --region $AWS_REGION
 
+      - name: "5. Validar Healthchecks HTTP 200 contra URL Fija del ALB"
+        run: |
+          ALB_DNS=$(aws elbv2 describe-load-balancers --names $ALB_NAME --region $AWS_REGION --query "LoadBalancers[0].DNSName" --output text)
+          echo "URL pública fija del ALB: http://${ALB_DNS}"
+          pip install boto3
+          python pipelines/pipeline3_deploy_ecs.py --skip-update

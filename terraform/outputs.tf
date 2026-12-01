@@ -59,3 +59,23 @@ output "service_connect_namespace" {
   value       = aws_service_discovery_http_namespace.service_connect.name
 }
 
+output "alb_dns_name" {
+  description = "Nombre DNS público fijo del Application Load Balancer (no cambia entre despliegues)"
+  value       = aws_lb.main.dns_name
+}
+
+output "alb_url" {
+  description = "URL pública fija del Frontend (Aplicación Web)"
+  value       = "http://${aws_lb.main.dns_name}"
+}
+
+output "swagger_url" {
+  description = "URL pública fija de Swagger UI (enrutada al Backend vía Nginx + Service Connect)"
+  value       = "http://${aws_lb.main.dns_name}/docs"
+}
+
+output "healthcheck_url" {
+  description = "URL pública fija del Healthcheck JSON del Backend (vía ALB + Nginx + Service Connect)"
+  value       = "http://${aws_lb.main.dns_name}/api/health"
+}
+
