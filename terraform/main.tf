@@ -159,15 +159,15 @@ resource "aws_lb_target_group" "frontend" {
   protocol             = "HTTP"
   vpc_id               = data.aws_vpc.default.id
   target_type          = "ip"
-  deregistration_delay = 15
+  deregistration_delay = 5
 
   health_check {
     enabled             = true
     path                = "/"
     protocol            = "HTTP"
     matcher             = "200"
-    interval            = 15
-    timeout             = 5
+    interval            = 5
+    timeout             = 3
     healthy_threshold   = 2
     unhealthy_threshold = 3
   }
@@ -477,7 +477,7 @@ resource "aws_ecs_service" "frontend" {
   task_definition                   = aws_ecs_task_definition.frontend.arn
   desired_count                     = var.desired_count
   launch_type                       = "FARGATE"
-  health_check_grace_period_seconds = 30
+  health_check_grace_period_seconds = 5
 
   # Zero-downtime rolling update: levanta y valida la tarea nueva en el ALB antes de drenar la vieja
   deployment_minimum_healthy_percent = 100

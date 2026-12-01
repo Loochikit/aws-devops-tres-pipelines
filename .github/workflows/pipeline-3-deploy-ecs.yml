@@ -1,6 +1,6 @@
 # ==============================================================================
 # PROYECTO FINAL: TRES PIPELINES DEVOPS EN AWS
-# Workflow 3: Despliegue Continuo en Amazon ECS Fargate + ALB (CD)
+# Workflow 3: Despliegue Continuo Selectivo en Amazon ECS Fargate + ALB (CD)
 # Archivo: .github/workflows/pipeline-3-deploy-ecs.yml
 # Dependencia: Requiere Pipeline 1 (Clúster/Servicios ECS + ALB) y Pipeline 2 (ECR)
 # ==============================================================================
@@ -23,34 +23,75 @@ env:
 
 jobs:
   deploy-to-ecs:
-    name: "Actualizar Servicios ECS y Verificar Healthchecks en ALB"
+    name: "Actualizar Servicios ECS (Selectivo) y Verificar Healthchecks en ALB"
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
 
     steps:
-      - name: "1. Checkout del Código Fuente"
+      - name: "1. Checkout del Código Fuente (commit desplegado)"
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 2
 
-      - name: "2. Configurar Credenciales de AWS (us-east-2)"
+      - name: "2. Detectar Servicios ECS a Redesplegar (git diff)"
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event.workflow_run.event }}" = "workflow_dispatch" ]; then
+            echo "Ejecución manual: se redesplegarán Backend y Frontend."
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            CHANGED=$(git diff --name-only HEAD~1 HEAD || true)
+            echo "Archivos modificados en el commit:"
+            echo "$CHANGED"
+            BE="false"
+            FE="false"
+            if echo "$CHANGED" | grep -q '^aplicacion/backend/'; then BE="true"; fi
+            if echo "$CHANGED" | grep -q '^aplicacion/frontend/'; then FE="true"; fi
+            if [ "$BE" = "false" ] && [ "$FE" = "false" ]; then
+              BE="true"
+              FE="true"
+            fi
+            echo "Servicios a redesplegar -> backend=$BE | frontend=$FE"
+            echo "backend=$BE" >> "$GITHUB_OUTPUT"
+            echo "frontend=$FE" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "3. Configurar Credenciales de AWS (us-east-2)"
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: "3. Forzar Nuevo Despliegue Zero-Downtime en ECS (Backend y Frontend)"
+      - name: "4. Forzar Nuevo Despliegue Zero-Downtime en ECS (Selectivo)"
         run: |
-          aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_BACKEND_SERVICE --force-new-deployment --region $AWS_REGION
-          aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_FRONTEND_SERVICE --force-new-deployment --region $AWS_REGION
+          if [ "${{ steps.changes.outputs.backend }}" = "true" ]; then
+            echo ">>> Redesplegando $ECS_BACKEND_SERVICE..."
+            aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_BACKEND_SERVICE --force-new-deployment --region $AWS_REGION
+          else
+            echo ">>> Omitiendo $ECS_BACKEND_SERVICE (sin cambios en aplicacion/backend/)."
+          fi
+          if [ "${{ steps.changes.outputs.frontend }}" = "true" ]; then
+            echo ">>> Redesplegando $ECS_FRONTEND_SERVICE..."
+            aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_FRONTEND_SERVICE --force-new-deployment --region $AWS_REGION
+          else
+            echo ">>> Omitiendo $ECS_FRONTEND_SERVICE (sin cambios en aplicacion/frontend/)."
+          fi
 
-      - name: "4. Esperar Estabilización del Rolling Update (services-stable)"
+      - name: "5. Esperar Estabilización del Rolling Update (services-stable)"
         run: |
+          SERVICES=""
+          if [ "${{ steps.changes.outputs.backend }}" = "true" ]; then SERVICES="$SERVICES $ECS_BACKEND_SERVICE"; fi
+          if [ "${{ steps.changes.outputs.frontend }}" = "true" ]; then SERVICES="$SERVICES $ECS_FRONTEND_SERVICE"; fi
+          echo "Esperando estabilización de:$SERVICES"
           aws ecs wait services-stable \
             --cluster $ECS_CLUSTER \
-            --services $ECS_BACKEND_SERVICE $ECS_FRONTEND_SERVICE \
+            --services $SERVICES \
             --region $AWS_REGION
 
-      - name: "5. Validar Healthchecks HTTP 200 contra URL Fija del ALB"
+      - name: "6. Validar Healthchecks HTTP 200 contra URL Fija del ALB"
         run: |
           ALB_DNS=$(aws elbv2 describe-load-balancers --names $ALB_NAME --region $AWS_REGION --query "LoadBalancers[0].DNSName" --output text)
           echo "URL pública fija del ALB: http://${ALB_DNS}"

@@ -1,6 +1,6 @@
 # ==============================================================================
 # PROYECTO FINAL: TRES PIPELINES DEVOPS EN AWS
-# Workflow 2: Construcción y Publicación en Amazon ECR (CI)
+# Workflow 2: Construcción Selectiva y Publicación en Amazon ECR con Caché GHA (CI)
 # Archivo: .github/workflows/pipeline-2-build-ecr.yml
 # Dependencia: Requiere que el Pipeline 1 haya creado los repositorios en ECR.
 # ==============================================================================
@@ -21,53 +21,88 @@ env:
 
 jobs:
   build-and-push-ecr:
-    name: "Compilar Imágenes Docker y Publicar en ECR"
+    name: "Compilar Imágenes Docker (Selectivo + Caché) y Publicar en ECR"
     runs-on: ubuntu-latest
 
     steps:
-      - name: "1. Checkout del Código Fuente"
+      - name: "1. Checkout del Código Fuente (con historial para git diff)"
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
-      - name: "2. Configurar Credenciales de AWS (us-east-2)"
+      - name: "2. Detectar Componentes Modificados (git diff)"
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Ejecución manual: se compilarán Backend y Frontend."
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            CHANGED=$(git diff --name-only HEAD~1 HEAD || true)
+            echo "Archivos modificados:"
+            echo "$CHANGED"
+            BE="false"
+            FE="false"
+            if echo "$CHANGED" | grep -q '^aplicacion/backend/'; then BE="true"; fi
+            if echo "$CHANGED" | grep -q '^aplicacion/frontend/'; then FE="true"; fi
+            if [ "$BE" = "false" ] && [ "$FE" = "false" ]; then
+              BE="true"
+              FE="true"
+            fi
+            echo "Resultado -> backend=$BE | frontend=$FE"
+            echo "backend=$BE" >> "$GITHUB_OUTPUT"
+            echo "frontend=$FE" >> "$GITHUB_OUTPUT"
+          fi
+          echo "short_sha=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
+
+      - name: "3. Configurar Credenciales de AWS (us-east-2)"
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: "3. Iniciar Sesión en Amazon ECR"
+      - name: "4. Iniciar Sesión en Amazon ECR"
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: "3.5 Configurar Python 3.12"
+      - name: "5. Configurar Docker Buildx (Caché de Capas GHA)"
+        uses: docker/setup-buildx-action@v3
+
+      - name: "6. Configurar Python 3.12 (solo si cambió Backend)"
+        if: steps.changes.outputs.backend == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: "4. Ejecutar Pruebas Unitarias del Backend (FastAPI)"
+      - name: "7. Ejecutar Pruebas Unitarias del Backend (FastAPI)"
+        if: steps.changes.outputs.backend == 'true'
         working-directory: ./aplicacion/backend
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           python test_backend.py
 
-      - name: "5. Construir, Etiquetar y Publicar Imagen Backend en ECR"
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          SHORT_SHA=$(echo $IMAGE_TAG | cut -c1-7)
-          docker build -t $ECR_REGISTRY/$ECR_BACKEND_REPO:$SHORT_SHA -t $ECR_REGISTRY/$ECR_BACKEND_REPO:latest ./aplicacion/backend
-          docker push $ECR_REGISTRY/$ECR_BACKEND_REPO:$SHORT_SHA
-          docker push $ECR_REGISTRY/$ECR_BACKEND_REPO:latest
+      - name: "8. Construir y Publicar Imagen Backend en ECR (con caché GHA)"
+        if: steps.changes.outputs.backend == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./aplicacion/backend
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_BACKEND_REPO }}:${{ steps.changes.outputs.short_sha }}
+            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_BACKEND_REPO }}:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
-      - name: "6. Construir, Etiquetar y Publicar Imagen Frontend en ECR"
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          SHORT_SHA=$(echo $IMAGE_TAG | cut -c1-7)
-          docker build -t $ECR_REGISTRY/$ECR_FRONTEND_REPO:$SHORT_SHA -t $ECR_REGISTRY/$ECR_FRONTEND_REPO:latest ./aplicacion/frontend
-          docker push $ECR_REGISTRY/$ECR_FRONTEND_REPO:$SHORT_SHA
-          docker push $ECR_REGISTRY/$ECR_FRONTEND_REPO:latest
-
+      - name: "9. Construir y Publicar Imagen Frontend en ECR (con caché GHA)"
+        if: steps.changes.outputs.frontend == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./aplicacion/frontend
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_FRONTEND_REPO }}:${{ steps.changes.outputs.short_sha }}
+            ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_FRONTEND_REPO }}:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
