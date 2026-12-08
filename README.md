@@ -284,5 +284,4 @@ py pipelines/destroy_infra.py
 | **Manuel Campos** | `8-1022-1118` |
 | **Fernando Jimenez** | `20-24-7669` |
 | **Bryan Law** | `8-104-2459` |
-| **Alexis Miranda** | `9-765-1202` |
 
